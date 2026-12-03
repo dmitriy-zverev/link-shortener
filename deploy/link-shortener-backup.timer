@@ -1,0 +1,14 @@
+[Unit]
+Description=Nightly link-shortener PostgreSQL dump
+
+[Timer]
+# 03:17 UTC, off the hour to stay clear of other nightly jobs.
+OnCalendar=*-*-* 03:17:00 UTC
+AccuracySec=1m
+RandomizedDelaySec=15m
+# Run once after boot if the scheduled run was missed, so a reboot cannot
+# silently stretch the recovery window past one day.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
