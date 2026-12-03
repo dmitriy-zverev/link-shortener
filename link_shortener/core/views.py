@@ -44,7 +44,7 @@ class LinkViewSet(viewsets.ModelViewSet):
         if self.request.user.is_staff:
             queryset = super().get_queryset()
         else:
-            queryset = Link.objects.filter(author=self.request.user)
+            queryset = Link.objects.filter(owner=self.request.user)
 
         if self.action == 'list':
             queryset = queryset.filter(deleted_at__isnull=True)
@@ -52,7 +52,7 @@ class LinkViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
+        serializer.save(owner=self.request.user)
 
     def perform_destroy(self, instance):
         instance.deleted_at = timezone.now()
@@ -64,7 +64,7 @@ class LinkViewSet(viewsets.ModelViewSet):
             permission_classes=[permissions.IsAuthenticated])
     def details(self, request, short_code=None):
         instance = self.get_object()
-        if instance.author != request.user:
+        if instance.owner != request.user:
             return Response({'detail': 'Not authorized'},
                             status=status.HTTP_401_UNAUTHORIZED)
 
