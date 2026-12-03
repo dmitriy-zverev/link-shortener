@@ -5,6 +5,9 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from .caching import (
+    GONE, cached_state, forget_short_code, remember_gone, remember_redirect, )
+
 from .counting import record_click
 
 from .models import (
@@ -15,18 +18,29 @@ from .serializers import (
 
 
 async def redirect_link(request, short_code):
-    try:
-        link = await Link.objects.only('url', 'deleted_at').aget(
-            short_code=short_code)
-    except Link.DoesNotExist:
-        raise Http404
+    state = await cached_state(short_code)
 
-    if link.deleted_at is not None:
+    if state is None:
+        try:
+            link = await Link.objects.only('url', 'deleted_at').aget(
+                short_code=short_code)
+        except Link.DoesNotExist:
+            raise Http404
+
+        if link.deleted_at is not None:
+            await remember_gone(short_code)
+            return HttpResponseGone()
+
+        await remember_redirect(short_code, link.url)
+        destination = link.url
+    elif state[0] == GONE:
         return HttpResponseGone()
+    else:
+        destination = state[1]
 
     record_click(short_code)
 
-    response = HttpResponseRedirect(link.url)
+    response = HttpResponseRedirect(destination)
     response['Cache-Control'] = 'private, no-store'
     return response
 
@@ -54,9 +68,14 @@ class LinkViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        forget_short_code(instance.short_code)
+
     def perform_destroy(self, instance):
         instance.deleted_at = timezone.now()
         instance.save(update_fields=['deleted_at', 'updated_at'])
+        forget_short_code(instance.short_code)
 
     @action(detail=True,
             methods=['get'],

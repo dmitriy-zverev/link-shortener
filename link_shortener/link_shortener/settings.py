@@ -171,3 +171,12 @@ DJOSER = {
     },
     'SET_PASSWORD_RETYPE': True,
 }
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    },
+}
+
+# Seconds a worker may answer a Redirect without reading the database.
+SHORT_CODE_CACHE_TTL = 60
