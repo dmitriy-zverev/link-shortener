@@ -1,15 +1,28 @@
-import secrets
+from django.db import connection
 
-from rest_framework.serializers import ValidationError
+BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+SHORT_CODE_SEQUENCE = 'core_link_short_code_seq'
+RESERVED_SHORT_CODES = frozenset(
+    {'api', 'admin', 'health', 'static', 'media'},
+)
 
-from .models import (
-    Link, )
+
+def encode_short_code(value):
+    """Encode a non-negative integer as base62, with no padding."""
+    digits = []
+    while True:
+        value, remainder = divmod(value, len(BASE62_ALPHABET))
+        digits.append(BASE62_ALPHABET[remainder])
+        if value == 0:
+            break
+    return ''.join(reversed(digits))
 
 
-def generate_unique_shortcode(token_len=8, max_retries=5):
-    for _ in range(max_retries):
-        code = secrets.token_urlsafe(token_len)
-        print(code)
-        if not Link.objects.filter(short_code=code).exists():
-            return code
-    raise ValidationError({'detail': 'Could not create code. Try again'})
+def next_short_code():
+    """Take the next Short Code from the sequence without touching Links."""
+    with connection.cursor() as cursor:
+        while True:
+            cursor.execute('SELECT nextval(%s)', [SHORT_CODE_SEQUENCE])
+            code = encode_short_code(cursor.fetchone()[0])
+            if code not in RESERVED_SHORT_CODES:
+                return code

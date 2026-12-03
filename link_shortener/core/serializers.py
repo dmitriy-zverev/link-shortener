@@ -1,9 +1,11 @@
+from urllib.parse import urlparse
+
 from rest_framework import serializers
 
 from .models import (
     Link, )
 
-from .utils import generate_unique_shortcode
+from .utils import next_short_code
 
 
 class LinkSerializer(serializers.ModelSerializer):
@@ -19,6 +21,14 @@ class LinkSerializer(serializers.ModelSerializer):
     def get_short_code(self, obj):
         return obj.short_code
 
+    def validate_url(self, value):
+        parsed = urlparse(value)
+        if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+            raise serializers.ValidationError(
+                'Only http and https URLs are accepted.',
+            )
+        return value
+
     def create(self, validated_data):
-        validated_data['short_code'] = generate_unique_shortcode()
+        validated_data['short_code'] = next_short_code()
         return super().create(validated_data)
