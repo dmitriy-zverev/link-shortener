@@ -3,15 +3,24 @@ from django.utils import timezone
 
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 
 from .counting import record_click
+
+from .disk import (
+    DiskFullError, ensure_capacity, )
 
 from .models import (
     Link, )
 
 from .serializers import (
     LinkSerializer, )
+
+
+class InsufficientStorage(APIException):
+    status_code = status.HTTP_507_INSUFFICIENT_STORAGE
+    default_detail = 'Insufficient storage: the data volume is full.'
 
 
 async def redirect_link(request, short_code):
@@ -52,6 +61,10 @@ class LinkViewSet(viewsets.ModelViewSet):
         return queryset
 
     def perform_create(self, serializer):
+        try:
+            ensure_capacity()
+        except DiskFullError:
+            raise InsufficientStorage()
         serializer.save(owner=self.request.user)
 
     def perform_destroy(self, instance):
