@@ -1,3 +1,5 @@
+from django.http import Http404, HttpResponseRedirect
+
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -7,6 +9,18 @@ from .models import (
 
 from .serializers import (
     LinkSerializer, )
+
+
+async def redirect_link(request, short_code):
+    try:
+        url = await Link.objects.values_list('url', flat=True).aget(
+            short_code=short_code)
+    except Link.DoesNotExist:
+        raise Http404
+
+    response = HttpResponseRedirect(url)
+    response['Cache-Control'] = 'private, no-store'
+    return response
 
 
 class LinkViewSet(viewsets.ModelViewSet):
