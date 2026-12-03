@@ -73,6 +73,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'link_shortener.wsgi.application'
+ASGI_APPLICATION = 'link_shortener.asgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
@@ -126,7 +127,19 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 STATIC_ROOT = BASE_DIR / 'collected_static'
+
+# Disk ceiling
+# https://github.com/dmitriy-zverev/link-shortener/issues/9
+#
+# The volume that holds the data. New Links are refused at
+# DISK_REFUSE_PERCENT and an operator alert fires at DISK_ALERT_PERCENT.
+DATA_VOLUME = Path(os.getenv('DATA_VOLUME', BASE_DIR))
+DISK_ALERT_PERCENT = 90
+DISK_REFUSE_PERCENT = 99
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -138,6 +151,7 @@ AUTH_USER_MODEL = 'users.User'
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -167,3 +181,15 @@ DJOSER = {
     },
     'SET_PASSWORD_RETYPE': True,
 }
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        # Django's default is 300 entries, which culls the hot set almost
+        # immediately. 200k entries is ~40 MB per worker, ~120 MB for three.
+        'OPTIONS': {'MAX_ENTRIES': 200_000, 'CULL_FREQUENCY': 4},
+    },
+}
+
+# Seconds a worker may answer a Redirect without reading the database.
+SHORT_CODE_CACHE_TTL = 60

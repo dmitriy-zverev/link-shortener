@@ -1,0 +1,27 @@
+[Unit]
+Description=Nightly link-shortener PostgreSQL dump to object storage
+Documentation=file:/opt/link-shortener/RESTORE.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=link-shortener
+Group=link-shortener
+WorkingDirectory=/opt/link-shortener
+
+# Same env file as the app, plus the rclone config. Both are root-owned; the
+# rclone config must be readable by the link-shortener user.
+EnvironmentFile=/etc/link-shortener/env
+Environment=RCLONE_CONFIG=/etc/link-shortener/rclone.conf
+
+ExecStart=/opt/link-shortener/scripts/backup.sh
+
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/link-shortener

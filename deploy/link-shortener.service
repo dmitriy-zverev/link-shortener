@@ -1,0 +1,34 @@
+[Unit]
+Description=link-shortener Django ASGI (uvicorn)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=link-shortener
+Group=link-shortener
+WorkingDirectory=/opt/link-shortener
+
+# /etc/link-shortener/env carries SECRET_KEY, POSTGRES_*, DB_HOST, DB_PORT and
+# anything else the settings module reads. Root-owned, mode 0600.
+EnvironmentFile=/etc/link-shortener/env
+Environment=DJANGO_SETTINGS_MODULE=link_shortener.settings
+
+ExecStart=/opt/link-shortener/.venv/bin/uvicorn link_shortener.asgi:application \
+    --host 127.0.0.1 --port 8000 --workers 3 --no-access-log
+
+Restart=always
+RestartSec=2
+# Give in-flight Redirects time to finish before the process is killed.
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/link-shortener/media
+
+[Install]
+WantedBy=multi-user.target

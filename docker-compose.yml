@@ -1,0 +1,85 @@
+# Local stack for the whole service: PostgreSQL, Django ASGI, nginx.
+#
+# Host ports 8080/8443 are used so a second compose project on 80/443 or
+# 5432 does not collide. Bring it up with:
+#
+#   docker compose up -d --build
+#   ./scripts/loadtest.sh
+#   docker compose down
+#
+# nginx generates a self-signed certificate on first start
+# (deploy/nginx-entrypoint.sh); on the VPS certbot owns it instead.
+
+name: link-shortener
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: link_shortener
+      POSTGRES_USER: link_shortener
+      POSTGRES_PASSWORD: link_shortener
+    # deploy/postgresql.conf is the 8 GB VPS tuning. The local stack keeps a
+    # smaller shared_buffers so it also starts on a modest Docker VM.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - max_connections=100
+      - -c
+      - work_mem=8MB
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U link_shortener -d link_shortener']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: link_shortener
+      POSTGRES_USER: link_shortener
+      POSTGRES_PASSWORD: link_shortener
+      DB_HOST: postgres
+      DB_PORT: '5432'
+    command:
+      - sh
+      - -c
+      - python manage.py migrate --noinput && exec uvicorn link_shortener.asgi:application --host 0.0.0.0 --port 8000 --workers 3 --no-access-log
+    expose:
+      - '8000'
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import sys, urllib.request
+          sys.exit(0 if urllib.request.urlopen(
+              'http://127.0.0.1:8000/health/', timeout=2).status == 200 else 1)
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  nginx:
+    image: nginx:1.27
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - '8080:80'
+      - '8443:443'
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx-entrypoint.sh:/docker-entrypoint.d/10-local-tls.sh:ro
+
+volumes:
+  pgdata:
