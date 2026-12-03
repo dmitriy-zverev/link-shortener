@@ -14,10 +14,10 @@ from core.views import (
 
 router = routers.DefaultRouter()
 router.register(r'users', UserViewSet, basename='users')
-router.register(r's', LinkViewSet, basename='links')
+router.register(r'links', LinkViewSet, basename='links')
 
 urlpatterns = [
-    path('', include(router.urls)),
+    path('api/', include(router.urls)),
     path('', include('djoser.urls')),
     path('auth/', include('djoser.urls.authtoken')),
     path('admin/', admin.site.urls),

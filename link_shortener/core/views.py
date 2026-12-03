@@ -1,13 +1,9 @@
-from django.shortcuts import redirect
-
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import (
-    Link,
-    LinkStatistic,
-)
+    Link, )
 
 from .serializers import (
     LinkSerializer, )
@@ -27,13 +23,6 @@ class LinkViewSet(viewsets.ModelViewSet):
             return super().get_queryset()
 
         return Link.objects.filter(author=self.request.user)
-
-    def retrieve(self, request, *args, **kwargs):
-        instance = self.get_object()
-        target_url = instance.url
-        LinkStatistic.objects.create(link=instance, user=request.user)
-
-        return redirect(target_url, status=status.HTTP_307_TEMPORARY_REDIRECT)
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
