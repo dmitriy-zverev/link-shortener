@@ -1,4 +1,5 @@
-from django.http import Http404, HttpResponseRedirect
+from django.http import Http404, HttpResponseGone, HttpResponseRedirect
+from django.utils import timezone
 
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
@@ -15,14 +16,17 @@ from .serializers import (
 
 async def redirect_link(request, short_code):
     try:
-        url = await Link.objects.values_list('url', flat=True).aget(
+        link = await Link.objects.only('url', 'deleted_at').aget(
             short_code=short_code)
     except Link.DoesNotExist:
         raise Http404
 
+    if link.deleted_at is not None:
+        return HttpResponseGone()
+
     record_click(short_code)
 
-    response = HttpResponseRedirect(url)
+    response = HttpResponseRedirect(link.url)
     response['Cache-Control'] = 'private, no-store'
     return response
 
@@ -38,12 +42,21 @@ class LinkViewSet(viewsets.ModelViewSet):
             return Link.objects.none()
 
         if self.request.user.is_staff:
-            return super().get_queryset()
+            queryset = super().get_queryset()
+        else:
+            queryset = Link.objects.filter(author=self.request.user)
 
-        return Link.objects.filter(author=self.request.user)
+        if self.action == 'list':
+            queryset = queryset.filter(deleted_at__isnull=True)
+
+        return queryset
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
+
+    def perform_destroy(self, instance):
+        instance.deleted_at = timezone.now()
+        instance.save(update_fields=['deleted_at', 'updated_at'])
 
     @action(detail=True,
             methods=['get'],
