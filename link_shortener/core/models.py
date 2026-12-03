@@ -19,6 +19,7 @@ class Link(models.Model):
                                null=False,
                                blank=False,
                                related_name='link')
+    click_count = models.BigIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

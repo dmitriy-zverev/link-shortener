@@ -4,6 +4,8 @@ from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from .counting import record_click
+
 from .models import (
     Link, )
 
@@ -18,13 +20,15 @@ async def redirect_link(request, short_code):
     except Link.DoesNotExist:
         raise Http404
 
+    record_click(short_code)
+
     response = HttpResponseRedirect(url)
     response['Cache-Control'] = 'private, no-store'
     return response
 
 
 class LinkViewSet(viewsets.ModelViewSet):
-    queryset = Link.objects.prefetch_related('linkstatistic').all()
+    queryset = Link.objects.all()
     serializer_class = LinkSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
     lookup_field = 'short_code'
