@@ -3,26 +3,27 @@
 {% block title %}Your Short Links{% endblock %}
 
 {% block content %}
-<h1>Your Short Links</h1>
-<p class="muted">Paste a destination. Every click on the Short Link is counted.</p>
+<div class="page-head">
+  <h1>Your Short Links</h1>
+  <p>
+    {{ links|length }} active Link{{ links|length|pluralize }}.
+    Every click on a Short Link is counted.
+  </p>
+</div>
 
-<form class="card create" method="post" action="{% url 'ui-dashboard' %}">
+<form class="create" method="post" action="{% url 'ui-dashboard' %}">
   {% csrf_token %}
   {{ form.url }}
   <button type="submit">Shorten</button>
 </form>
 {% if form.url.errors %}
-  <div class="err">{{ form.url.errors.0 }}</div>
+  <small class="err" role="alert">{{ form.url.errors.0 }}</small>
 {% endif %}
-{% if form.non_field_errors %}
-  <div class="err">{{ form.non_field_errors.0 }}</div>
-{% endif %}
+{% include "core/_nonfield_errors.html" %}
 
-<h2>{{ links|length }} active Link{{ links|length|pluralize }}</h2>
-
-<div class="card">
+<article>
   {% if links %}
-    <table>
+    <table class="links">
       <thead>
         <tr>
           <th>Short Link</th>
@@ -35,13 +36,13 @@
       <tbody>
         {% for link in links %}
           <tr>
-            <td>
-              <a class="link" href="/{{ link.short_code }}">{{ short_link_base }}{{ link.short_code }}</a>
+            <td data-label="Short Link">
+              <a class="short-code" href="/{{ link.short_code }}">{{ short_link_base }}{{ link.short_code }}</a>
             </td>
-            <td class="dest">{{ link.url }}</td>
-            <td class="count">{{ link.click_count }}</td>
-            <td class="muted">{{ link.created_at|date:"j M Y" }}</td>
-            <td>
+            <td class="dest" data-label="Destination">{{ link.url }}</td>
+            <td class="count" data-label="Clicks">{{ link.click_count }}</td>
+            <td data-label="Created">{{ link.created_at|date:"j M Y" }}</td>
+            <td class="actions">
               <form method="post" action="{% url 'ui-retire' link.short_code %}"
                     onsubmit="return confirm('Retire {{ link.short_code }}? It will answer 410 and stop counting clicks.');">
                 {% csrf_token %}
@@ -55,5 +56,5 @@
   {% else %}
     <div class="empty">No Links yet. Shorten your first destination above.</div>
   {% endif %}
-</div>
+</article>
 {% endblock %}

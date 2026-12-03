@@ -261,3 +261,37 @@ class RootPathsStillWinTests(UiTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response['Location'], 'https://example.com/dest')
+
+
+class UiAssetTests(UiTestCase):
+    """The UI carries its own styles: no CDN, no script, no /static/ route."""
+
+    def test_pages_ship_no_external_assets(self):
+        self.sign_in()
+
+        page = self.client.get('/ui/').content.decode()
+
+        self.assertNotIn('<script', page)
+        self.assertNotIn('rel="stylesheet"', page)
+        self.assertNotIn('cdn.', page)
+
+    def test_the_framework_css_is_inlined(self):
+        self.sign_in()
+
+        page = self.client.get('/ui/').content.decode()
+
+        self.assertIn('--pico-primary', page)
+
+    def test_each_cell_is_labelled_for_the_card_layout(self):
+        Link.objects.create(
+            url='https://example.com/labelled',
+            short_code='10000',
+            owner=self.member,
+            click_count=3,
+        )
+        self.sign_in()
+
+        page = self.client.get('/ui/').content.decode()
+
+        for label in ('Short Link', 'Destination', 'Clicks', 'Created'):
+            self.assertIn(f'data-label="{label}"', page)
