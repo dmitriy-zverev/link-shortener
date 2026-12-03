@@ -3,7 +3,13 @@ from django.db import connection
 BASE62_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 SHORT_CODE_SEQUENCE = 'core_link_short_code_seq'
 RESERVED_SHORT_CODES = frozenset(
-    {'api', 'admin', 'health', 'static', 'media'},
+    {
+        # Five characters or fewer, so a sequential code can actually spell
+        # them: real paths first, then every prefix djoser mounts at the root.
+        'api', 'admin', 'health', 'static', 'media',
+        'users', 'auth', 'token', 'login', 'logout', 'register',
+        'activate', 'reset', 'password', 'user', 's',
+    },
 )
 
 

@@ -185,6 +185,9 @@ DJOSER = {
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        # Django's default is 300 entries, which culls the hot set almost
+        # immediately. 200k entries is ~40 MB per worker, ~120 MB for three.
+        'OPTIONS': {'MAX_ENTRIES': 200_000, 'CULL_FREQUENCY': 4},
     },
 }
 

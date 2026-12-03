@@ -894,3 +894,34 @@ class HealthEndpointTests(APITestCase):
                     response.get('Location'),
                     'https://example.com/hijacked',
                 )
+
+
+class RedirectMethodTests(APITestCase):
+    """A Click is a browser GET; other methods must not count or redirect."""
+
+    def setUp(self):
+        cache.clear()
+        self.member = User.objects.create_user(
+            username='member',
+            email='member@example.com',
+            password='correct horse battery staple',
+        )
+        self.link = Link.objects.create(
+            url='https://example.com/campaign',
+            short_code='m3thd',
+            owner=self.member,
+        )
+
+    def test_head_request_is_not_a_click(self):
+        response = self.client.head('/m3thd')
+
+        self.assertEqual(response.status_code, 405)
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.click_count, 0)
+
+    def test_post_request_is_not_a_click(self):
+        response = self.client.post('/m3thd')
+
+        self.assertEqual(response.status_code, 405)
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.click_count, 0)

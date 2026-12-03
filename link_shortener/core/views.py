@@ -2,13 +2,12 @@ from asgiref.sync import sync_to_async
 
 from django.db import DatabaseError, connection
 from django.http import (
-    Http404, HttpResponse, HttpResponseGone, HttpResponseRedirect, )
+    Http404, HttpResponse, HttpResponseGone, HttpResponseNotAllowed,
+    HttpResponseRedirect, )
 from django.utils import timezone
 
 from rest_framework import viewsets, permissions, status
-from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
-from rest_framework.response import Response
 
 from .caching import (
     GONE, cached_state, forget_short_code, remember_gone, remember_redirect, )
@@ -46,6 +45,11 @@ async def health(request):
 
 
 async def redirect_link(request, short_code):
+    # A Click is a browser GET. HEAD, POST and OPTIONS must not inflate a
+    # Click Count or turn into a redirect.
+    if request.method != 'GET':
+        return HttpResponseNotAllowed(['GET'])
+
     state = await cached_state(short_code)
 
     if state is None:
@@ -108,16 +112,3 @@ class LinkViewSet(viewsets.ModelViewSet):
         instance.deleted_at = timezone.now()
         instance.save(update_fields=['deleted_at', 'updated_at'])
         forget_short_code(instance.short_code)
-
-    @action(detail=True,
-            methods=['get'],
-            url_path='details',
-            permission_classes=[permissions.IsAuthenticated])
-    def details(self, request, short_code=None):
-        instance = self.get_object()
-        if instance.owner != request.user:
-            return Response({'detail': 'Not authorized'},
-                            status=status.HTTP_401_UNAUTHORIZED)
-
-        serializer = self.get_serializer(instance)
-        return Response(serializer.data, status=status.HTTP_200_OK)
