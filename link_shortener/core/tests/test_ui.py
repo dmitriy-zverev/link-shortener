@@ -3,9 +3,8 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
-from django.urls import reverse
 
-from .models import Link
+from ..models import Link
 
 User = get_user_model()
 
@@ -166,7 +165,7 @@ class DashboardTests(UiTestCase):
         code = Link.objects.get(owner=self.member).short_code
 
         response = self.client.get(f'/{code}')
-        from .counting import flush_click_counts
+        from ..counting import flush_click_counts
         flush_click_counts()
 
         self.assertEqual(response.status_code, 302)

@@ -12,6 +12,7 @@ behaviour, and the test file that pinpoints it.
 | Disk ceiling (`507`) | `core/disk.py` | `core/tests/test_disk.py` |
 | Retire and `410` | `core/views.py` | `core/tests/test_gone.py` |
 | Lean schema and the fold migration | `core/models.py`, `core/migrations/` | `core/tests/test_migration.py` |
+| Server-rendered UI (sign in, list, create, retire) | `core/ui_views.py`, `core/ui_forms.py`, `core/templates/core/` | `core/tests/test_ui.py` |
 | User model and djoser wiring | `users/` | — (no user tests yet) |
 | Settings, URL order, ASGI | `link_shortener/` | — |
 
