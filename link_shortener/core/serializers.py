@@ -1,11 +1,10 @@
-from urllib.parse import urlparse
-
 from rest_framework import serializers
 
 from .models import (
     Link, )
 
 from .utils import next_short_code
+from .validation import validate_http_url
 
 
 class LinkSerializer(serializers.ModelSerializer):
@@ -22,11 +21,7 @@ class LinkSerializer(serializers.ModelSerializer):
         return obj.short_code
 
     def validate_url(self, value):
-        parsed = urlparse(value)
-        if parsed.scheme not in ('http', 'https') or not parsed.netloc:
-            raise serializers.ValidationError(
-                'Only http and https URLs are accepted.',
-            )
+        validate_http_url(value)
         return value
 
     def create(self, validated_data):

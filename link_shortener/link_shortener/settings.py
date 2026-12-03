@@ -193,3 +193,13 @@ CACHES = {
 
 # Seconds a worker may answer a Redirect without reading the database.
 SHORT_CODE_CACHE_TTL = 60
+
+# Where the server-rendered UI sends people.
+LOGIN_URL = '/ui/login/'
+LOGIN_REDIRECT_URL = '/ui/'
+LOGOUT_REDIRECT_URL = '/ui/login/'
+
+# nginx terminates TLS and forwards the scheme. Without this, Django thinks
+# every request is http, so the UI builds http:// Short Links and CSRF rejects
+# the Referer on every sign-in behind https.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

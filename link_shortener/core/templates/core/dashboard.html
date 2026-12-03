@@ -1,0 +1,59 @@
+{% extends "core/base.html" %}
+
+{% block title %}Your Short Links{% endblock %}
+
+{% block content %}
+<h1>Your Short Links</h1>
+<p class="muted">Paste a destination. Every click on the Short Link is counted.</p>
+
+<form class="card create" method="post" action="{% url 'ui-dashboard' %}">
+  {% csrf_token %}
+  {{ form.url }}
+  <button type="submit">Shorten</button>
+</form>
+{% if form.url.errors %}
+  <div class="err">{{ form.url.errors.0 }}</div>
+{% endif %}
+{% if form.non_field_errors %}
+  <div class="err">{{ form.non_field_errors.0 }}</div>
+{% endif %}
+
+<h2>{{ links|length }} active Link{{ links|length|pluralize }}</h2>
+
+<div class="card">
+  {% if links %}
+    <table>
+      <thead>
+        <tr>
+          <th>Short Link</th>
+          <th>Destination</th>
+          <th>Clicks</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link in links %}
+          <tr>
+            <td>
+              <a class="link" href="/{{ link.short_code }}">{{ short_link_base }}{{ link.short_code }}</a>
+            </td>
+            <td class="dest">{{ link.url }}</td>
+            <td class="count">{{ link.click_count }}</td>
+            <td class="muted">{{ link.created_at|date:"j M Y" }}</td>
+            <td>
+              <form method="post" action="{% url 'ui-retire' link.short_code %}"
+                    onsubmit="return confirm('Retire {{ link.short_code }}? It will answer 410 and stop counting clicks.');">
+                {% csrf_token %}
+                <button class="danger" type="submit">Retire</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">No Links yet. Shorten your first destination above.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -6,7 +6,7 @@ RESERVED_SHORT_CODES = frozenset(
     {
         # Five characters or fewer, so a sequential code can actually spell
         # them: real paths first, then every prefix djoser mounts at the root.
-        'api', 'admin', 'health', 'static', 'media',
+        'api', 'admin', 'health', 'static', 'media', 'ui',
         'users', 'auth', 'token', 'login', 'logout', 'register',
         'activate', 'reset', 'password', 'user', 's',
     },
