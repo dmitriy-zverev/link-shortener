@@ -1,265 +1,72 @@
-# URL Shortening Service
+# Short Links
 
-A Django REST Framework-based URL shortening service that allows users to create, manage, and track shortened URLs with authentication and statistics.
+A browser requests `sho.rt/10000`, gets a `302` to the campaign URL, and the
+Click is counted. Counts are aggregate only — there is no record of any
+individual Click.
 
-## Features
+- `GET /<Short Code>` → `302`, `Cache-Control: private, no-store`
+- a Short Code that never existed → `404`
+- a retired Link → `410`, with its Click Count preserved
+- one ~200-byte row per Link, so five years of Links fit on one small VPS
 
-- 🔗 **URL Shortening**: Create short, memorable links from long URLs
-- 👤 **User Authentication**: JWT-based authentication system with user registration and login
-- 📊 **Link Statistics**: Track access statistics for shortened links
-- 🔒 **Access Control**: Users can only manage their own links
-- 🐳 **Docker Support**: Containerized application with Dockerfile
-- 📝 **RESTful API**: Clean, documented API endpoints
-- 🗄️ **PostgreSQL Database**: Robust data persistence
+## Run it
 
-## Tech Stack
-
-- **Backend**: Django 5.2.8, Django REST Framework 3.16.1
-- **Authentication**: JWT (Simple JWT), Djoser
-- **Database**: PostgreSQL (via psycopg2-binary)
-- **Server**: Gunicorn
-- **Containerization**: Docker
-
-## Prerequisites
-
-- Python 3.11+
-- PostgreSQL 13+
-- Docker (optional, for containerized deployment)
-
-## Installation
-
-### Local Development
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/dmitriy-zverev/link-shortener.git
-   cd link-shortener
-   ```
-
-2. **Create and activate virtual environment**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Set up PostgreSQL database**
-   
-   Create a PostgreSQL database and user for the project.
-
-5. **Configure environment variables**
-   
-   Create a `.env` file in the `link_shortener` directory or set the following environment variables:
-   ```env
-   SECRET_KEY=your-secret-key-here
-   DEBUG=True
-   DATABASE_NAME=link_shortener_db
-   DATABASE_USER=your_db_user
-   DATABASE_PASSWORD=your_db_password
-   DATABASE_HOST=localhost
-   DATABASE_PORT=5432
-   ```
-
-6. **Run migrations**
-   ```bash
-   cd link_shortener
-   python manage.py migrate
-   ```
-
-7. **Create superuser (optional)**
-   ```bash
-   python manage.py createsuperuser
-   ```
-
-8. **Run development server**
-   ```bash
-   python manage.py runserver
-   ```
-
-   The API will be available at `http://localhost:8000`
-
-## Docker Deployment
-
-This project includes a Dockerfile for the application service, but **does not include a database Dockerfile**. When creating a `docker-compose.yml` file, you'll need to include the PostgreSQL database service yourself.
-
-### Example docker-compose.yml
-
-Here's a sample `docker-compose.yml` you can create:
-
-```yaml
-services:
-  db:
-    image: postgres:15-alpine
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_DB=link_shortener_db
-      - POSTGRES_USER=link_shortener_user
-      - POSTGRES_PASSWORD=your_secure_password
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U link_shortener_user"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  web:
-    build: .
-    command: sh -c "python manage.py migrate && gunicorn --bind 0.0.0.0:8000 link_shortener.wsgi:application"
-    volumes:
-      - ./link_shortener:/app
-    ports:
-      - "8000:8000"
-    environment:
-      - SECRET_KEY=your-secret-key-here
-      - DEBUG=False
-      - DATABASE_NAME=link_shortener_db
-      - DATABASE_USER=link_shortener_user
-      - DATABASE_PASSWORD=your_secure_password
-      - DATABASE_HOST=db
-      - DATABASE_PORT=5432
-    depends_on:
-      db:
-        condition: service_healthy
-
-volumes:
-  postgres_data:
-```
-
-### Running with Docker Compose
+Tests, with a throwaway PostgreSQL created and destroyed for you:
 
 ```bash
-# Build and start services
-docker compose up -d --build
-
-# Run migrations
-docker compose exec web python manage.py migrate
-
-# Create superuser
-docker compose exec web python manage.py createsuperuser
-
-# View logs
-docker compose logs -f
-
-# Stop services
-docker compose down
+./scripts/test.sh
 ```
 
-## API Documentation
-
-### Authentication Endpoints
-
-- `POST /users/` - Register a new user
-- `POST /auth/token/login/` - Login (obtain JWT tokens)
-- `POST /auth/token/logout/` - Logout
-
-### Link Management Endpoints
-
-- `GET /s/` - List all links (authenticated user's links)
-- `POST /s/` - Create a new short link
-- `GET /s/{short_code}/` - Redirect to the url page
-- `PUT /s/{short_code}/` - Update a link
-- `PATCH /s/{short_code}/` - Partially update a link
-- `DELETE /s/{short_code}/` - Delete a link
-- `GET /s/{short_code}/detail/` - Get link statistics
-
-### Making Authenticated Requests
-
-Include the JWT token in the Authorization header:
+For the dev server, `scripts/test.sh` shows how the project starts a database.
+Once one is up:
 
 ```bash
-curl -H "Authorization: Token <your_access_token>" http://localhost:8000/s/
+cd link_shortener
+../.venv/bin/python manage.py runserver
 ```
 
-### Example: Creating a Short Link
+- UI: <http://127.0.0.1:8000/ui/>
+- API: <http://127.0.0.1:8000/api/links/>
+- Redirect: <http://127.0.0.1:8000/10000>
 
-```bash
-curl -X POST http://localhost:8000/s/ \
-  -H "Authorization: Bearer <your_access_token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://example.com/very-long-url"
-  }'
-```
+## API
 
-## Project Structure
+| Request | Result |
+| --- | --- |
+| `POST /api/links/` `{"url": "https://…"}` | create a Link owned by the caller |
+| `GET /api/links/` | the caller's active Links with `click_count` |
+| `GET /api/links/<code>/` | one Link |
+| `PATCH /api/links/<code>/` | change the destination |
+| `DELETE /api/links/<code>/` | retire: answers `410` afterwards, count kept |
+| `GET /<code>` | Redirect, no authentication |
+| `GET /health/` | `200` while the app and the database answer |
 
-```
-link-shortener/
-├── Dockerfile              # Docker configuration for the application
-├── requirements.txt        # Python dependencies
-├── README.md              # Project documentation
-├── data/                  # Postman collection
-├── link_shortener/        # Django project root
-│   ├── manage.py
-│   ├── link_shortener/    # Project settings
-│   │   ├── settings.py
-│   │   ├── urls.py
-│   │   └── wsgi.py
-│   ├── core/              # Main app (links, statistics)
-│   │   ├── models.py
-│   │   ├── views.py
-│   │   ├── serializers.py
-│   │   └── utils.py
-│   └── users/             # User management app
-│       ├── models.py
-│       ├── views.py
-│       └── serializers.py
-```
+Authentication is a token: `POST /auth/token/login/` with `email` and
+`password`, then `Authorization: Token <token>`. The full flow is in
+`data/Link Shortener.postman_collection.json`.
 
-## Database Schema
+## Where things are
 
-### Link Model
-- `url` - The original long URL
-- `short_code` - The shortened code (unique)
-- `author` - Foreign key to User
-- `created_at` - Timestamp of creation
-- `updated_at` - Timestamp of last update
+| Path | What |
+| --- | --- |
+| `link_shortener/core/views.py` | Redirect, `/health/`, the Link API |
+| `link_shortener/core/counting.py` | in-process Click buffer and its atomic flush |
+| `link_shortener/core/caching.py` | per-worker Short Code cache |
+| `link_shortener/core/utils.py` | base62 Short Code allocation |
+| `link_shortener/core/disk.py` | refuse new Links at the disk ceiling |
+| `link_shortener/core/validation.py` | the one rule for what a Link may point at |
+| `link_shortener/core/models.py` | the single `Link` row |
+| `deploy/` | systemd units, nginx, Postgres tuning, backup timer |
+| `scripts/` | `test.sh`, `loadtest.sh`, `backup.sh`, `verify_restore.sh` |
 
-### LinkStatistic Model
-- `link` - Foreign key to Link
-- `user` - Foreign key to User (who accessed the link)
-- `created_at` - Timestamp of access
+Deeper context, in the order a new contributor needs it:
 
-## Environment Variables
+- `docs/agents/architecture.md` — the file behind each seam, and its tests
+- `GLOSSARY.md` — Link, Short Code, Short Link, Redirect, Click, Lookup, Click Count
+- `docs/adr/` — why `302` and never `301`, why sequential codes, why no Redis, why 164,000 Links/day
+- `deploy/README.md` — install on the VPS; `deploy/RESTORE.md` — recover from disk loss
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `SECRET_KEY` | Django secret key | Required |
-| `DEBUG` | Debug mode | `False` |
-| `DATABASE_NAME` | PostgreSQL database name | `link_shortener_db` |
-| `DATABASE_USER` | PostgreSQL user | Required |
-| `DATABASE_PASSWORD` | PostgreSQL password | Required |
-| `DATABASE_HOST` | PostgreSQL host | `localhost` |
-| `DATABASE_PORT` | PostgreSQL port | `5432` |
+## Checks
 
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## License
-
-This project is open source and available under the MIT License.
-
-## Acknowledgments
-
-- Project inspired by [roadmap.sh URL Shortening Service](https://roadmap.sh/projects/url-shortening-service) project challenge
-- Built with Django and Django REST Framework
-- Uses JWT for secure authentication
-
-## Support
-
-If you have any questions or run into issues, please open an issue on GitHub.
-
----
+`./scripts/test.sh` runs the suite; `ruff check .` runs the lint that CI also
+runs. Both are what `.github/workflows/ci.yml` executes on every pull request.
