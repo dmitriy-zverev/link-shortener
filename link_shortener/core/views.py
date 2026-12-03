@@ -1,4 +1,8 @@
-from django.http import Http404, HttpResponseGone, HttpResponseRedirect
+from asgiref.sync import sync_to_async
+
+from django.db import DatabaseError, connection
+from django.http import (
+    Http404, HttpResponse, HttpResponseGone, HttpResponseRedirect, )
 from django.utils import timezone
 
 from rest_framework import viewsets, permissions, status
@@ -24,6 +28,21 @@ from .serializers import (
 class InsufficientStorage(APIException):
     status_code = status.HTTP_507_INSUFFICIENT_STORAGE
     default_detail = 'Insufficient storage: the data volume is full.'
+
+
+def _database_answers():
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT 1')
+        cursor.fetchone()
+
+
+async def health(request):
+    """200 while the process is up and PostgreSQL answers, 503 otherwise."""
+    try:
+        await sync_to_async(_database_answers, thread_sensitive=True)()
+    except DatabaseError:
+        return HttpResponse(status=503)
+    return HttpResponse(status=200)
 
 
 async def redirect_link(request, short_code):

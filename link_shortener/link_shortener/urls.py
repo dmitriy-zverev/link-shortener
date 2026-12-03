@@ -10,13 +10,16 @@ from users.views import (
     UserViewSet, )
 
 from core.views import (
-    LinkViewSet, redirect_link, )
+    LinkViewSet, health, redirect_link, )
 
 router = routers.DefaultRouter()
 router.register(r'users', UserViewSet, basename='users')
 router.register(r'links', LinkViewSet, basename='links')
 
 urlpatterns = [
+    # Health sits before the root catch-all so no Short Code can shadow it.
+    path('health/', health),
+    path('health', health),
     path('api/', include(router.urls)),
     path('', include('djoser.urls')),
     path('auth/', include('djoser.urls.authtoken')),

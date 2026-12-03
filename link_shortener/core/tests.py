@@ -863,3 +863,34 @@ class RedirectCacheTests(APITestCase):
             self.assertEqual(self.client.get('/cache1').status_code, 302)
 
         self.assertEqual(flush_click_counts(), 3)
+
+
+class HealthEndpointTests(APITestCase):
+    """/health/ answers 200 only while PostgreSQL answers."""
+
+    def test_health_is_ok_when_the_database_answers(self):
+        self.assertEqual(self.client.get('/health/').status_code, 200)
+
+    def test_health_is_unavailable_when_the_database_fails(self):
+        with mock.patch(
+            'core.views._database_answers',
+            side_effect=OperationalError('database is unavailable'),
+        ):
+            response = self.client.get('/health/')
+
+        self.assertEqual(response.status_code, 503)
+
+    def test_a_short_code_cannot_shadow_health(self):
+        Link.objects.create(
+            url='https://example.com/hijacked',
+            short_code='health',
+        )
+
+        for path in ('/health/', '/health'):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotEqual(
+                    response.get('Location'),
+                    'https://example.com/hijacked',
+                )
