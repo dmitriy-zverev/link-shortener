@@ -15,3 +15,7 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 ### Codebase map
 
 Where each seam lives, and the constraints you must not break: `docs/agents/architecture.md`. Read it before searching.
+
+### Documentation
+
+Prose and tables. No emoji in any doc.
